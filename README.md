@@ -1,11 +1,15 @@
-# TestNow
+# Demo
 
-Test it now : 
+Test it now :
 
 ```bash
-docker run --rm -d -p 7777:7777 mtudury/hastepad:latest
+docker run --rm -d -p 7777:7777 mtudury/hastepad:0.7
 ```
 Open your browser and type url : http://127.0.0.1:7777/
+
+# Release
+
+Release are only on docker : https://hub.docker.com/r/mtudury/hastepad
 
 
 # Haste
@@ -27,7 +31,7 @@ to do things like:
 
 `cat something | haste`
 
-nota : a lightweight bash exist : 
+nota : a lightweight bash exist :
 `haste() { host="http://my.selfhosted.haste"; a=$(cat); curl -X POST -s -d "$a" ${host}/documents | awk -F '"' '{print "'${host}'/"$4}'; }`
 
 which will output a URL to share containing the contents of `cat something`'s
