@@ -2,7 +2,7 @@
 services:
   haste-server:
     build: .
-    image: mtudury/hastepad:0.9.3
+    image: mtudury/hastepad:1.0.0
     ports:
       - 7777:7777
     tmpfs:

@@ -94,8 +94,12 @@ haste_document.prototype.deleteDocument = function(key, callback) {
 };
 
 // get a valid key from server
-haste_document.prototype.getkey = function(callback) {
-  $.ajax('/key/', {
+haste_document.prototype.getkey = function(callback, folder) {
+  var url = '/key';
+  if (folder) {
+    url += '?folder=' + encodeURIComponent(folder);
+  }
+  $.ajax(url, {
     type: 'get',
     success: function(res) {
       callback(null, res);
@@ -117,6 +121,7 @@ var haste = function(appName, options) {
   this.appName = appName;
   this.$textarea = $('textarea');
   this.options = options;
+  this.currentDir = '';
   this.configureShortcuts();
   this.configureButtons();
   this.showKeys = true;
@@ -191,16 +196,25 @@ haste.prototype.setReadOnly = function (ro) {
 };
 
 haste.prototype.showEditor = function(key) {
-  _this = this;
+  var _this = this;
+  var data = (_this.doc && _this.doc.data) ? _this.doc.data : '';
+  var uri = key ? monaco.Uri.file(key) : null;
+  var model = uri ? monaco.editor.getModel(uri) : null;
+
+  if (!model) {
+    model = monaco.editor.createModel(data, undefined, uri);
+  } else {
+    model.setValue(data);
+  }
+
   if (!this.editor) {
     this.editor = monaco.editor.create(document.getElementById('container'), {
-      model: monaco.editor.createModel(_this.doc?_this.doc.data:'', undefined, monaco.Uri.file(key)),
-
+      model: model,
       automaticLayout: true,
       lineNumbers: 'on',
       roundedSelection: false,
       scrollBeyondLastLine: false,
-      readOnly: _this.doc.locked,
+      readOnly: _this.doc ? _this.doc.locked : false,
       theme: 'vs-dark'
     });
     this.editor.onDidChangeModelContent(function (e) {
@@ -211,7 +225,12 @@ haste.prototype.showEditor = function(key) {
     });
     this.updateKeySize();
   } else {
-    this.editor.setModel(monaco.editor.createModel(_this.doc?_this.doc.data:'', undefined, monaco.Uri.file(key)));
+    var oldModel = this.editor.getModel();
+    this.editor.setModel(model);
+    if (oldModel && oldModel !== model) {
+      oldModel.dispose();
+    }
+    this.setReadOnly(_this.doc ? _this.doc.locked : false);
   }
 };
 
@@ -232,21 +251,34 @@ haste.prototype.configureKey = function(enable) {
 
 haste.prototype.getCurrentKey = function () {
   var key = window.location.pathname;
-  if (key == "/")
+  if (key === "/" || !key) {
     key = null;
-  else
+  } else {
     key = key.substr(1);
+    try {
+      key = decodeURIComponent(key);
+    } catch (e) {}
+  }
 
   return key;
-}
+};
 
 
-// Get this document from the server and lock it here
-haste.prototype.getList = function(callback) {
+// Get this document list from the server for a specific folder
+haste.prototype.getList = function(dir, callback) {
   var _this = this;
   if (!config.allowList)
     return;
-  $.ajax('/documents/', {
+  if (typeof dir === 'function') {
+    callback = dir;
+    dir = '';
+  }
+  dir = dir || '';
+  var url = '/documents';
+  if (dir) {
+    url += '?dir=' + encodeURIComponent(dir);
+  }
+  $.ajax(url, {
     type: 'get',
     dataType: 'json',
     success: function(res) {
@@ -258,32 +290,49 @@ haste.prototype.getList = function(callback) {
   });
 };
 
+haste.prototype.getDirFromKey = function(key) {
+  if (!key) return '';
+  var lastSlash = key.lastIndexOf('/');
+  if (lastSlash === -1) return '';
+  return key.substring(0, lastSlash);
+};
+
 // Remove the current document (if there is one)
 // and set up for a new one
 haste.prototype.newDocument = function(forcenewkey, callback) {
   var _this = this;
 
   var key = this.getCurrentKey();
-  var newdoc = function(key) {
-    window.history.pushState(null, _this.appName, '/'+key);
+  var newdoc = function(k) {
+    window.history.pushState(null, _this.appName, '/' + k);
     _this.doc = new haste_document();
     _this.setTitle();
     _this.lightKey();
-    _this.showEditor(key);
+    _this.showEditor(k);
     _this.editor.focus();
     _this.setReadOnly(false);
+    _this.currentDir = _this.getDirFromKey(k);
+    _this.updateList(_this.currentDir);
     if (callback) {
       callback(_this.doc);
     }
-  }
-  if (key&&!forcenewkey) {
-    newdoc(key);
-  } else {
-    haste_document.prototype.getkey(function (err, key) {
+  };
+
+  if (key && !forcenewkey) {
+    if (key.charAt(key.length - 1) === '/') {
+      var folder = key.substring(0, key.length - 1);
+      _this.currentDir = folder;
+      haste_document.prototype.getkey(function (err, generatedKey) {
+        newdoc(generatedKey);
+      }, folder);
+    } else {
       newdoc(key);
-    });
+    }
+  } else {
+    haste_document.prototype.getkey(function (err, generatedKey) {
+      newdoc(generatedKey);
+    }, _this.currentDir);
   }
-  _this.updateList();
 };
 
 // Load a document and show it
@@ -297,12 +346,14 @@ haste.prototype.loadDocument = function(key) {
       _this.setTitle(ret.key);
       _this.fullKey();
       _this.setReadOnly(true);
+      _this.doc.changed = false;
+      _this.currentDir = _this.getDirFromKey(key);
+      _this.updateList(_this.currentDir);
     }
     else {
       _this.newDocument();
     }
   });
-  this.updateList();
 };
 
 // Duplicate the current document - only if locked
@@ -328,7 +379,7 @@ haste.prototype.lockDocument = function() {
       _this.setReadOnly(true);
       _this.fullKey();
       if (ret.statusCode == 201)
-        _this.updateList();
+        _this.updateList(_this.currentDir);
     }
   });
 };
@@ -413,7 +464,7 @@ haste.prototype.configureButtons = function() {
         _this.doc.deleteDocument(_this.getCurrentKey(), function () {
           _this.editor.setValue('');
           _this.showMessage("Deleted");
-          _this.updateList();
+          _this.updateList(_this.currentDir);
         });
       },
       shown: function() {
@@ -451,18 +502,120 @@ haste.prototype.configureButton = function(options) {
   });
 };
 
-haste.prototype.updateList = function () {
+haste.prototype.getFileIconClass = function(filename) {
+  if (!filename) return 'icon-file';
+  var lower = filename.toLowerCase();
+  var ext = '';
+  var dotIndex = lower.lastIndexOf('.');
+  if (dotIndex !== -1) {
+    ext = lower.substring(dotIndex + 1);
+  }
+
+  // Exact name checks
+  if (lower === 'dockerfile' || lower.indexOf('dockerfile') !== -1) {
+    return 'icon-docker';
+  }
+
+  // Extension mappings
+  switch (ext) {
+    case 'py':
+    case 'pyw':
+      return 'icon-py';
+    case 'md':
+    case 'markdown':
+      return 'icon-md';
+    case 'yaml':
+    case 'yml':
+      return 'icon-yaml';
+    case 'js':
+    case 'mjs':
+    case 'cjs':
+    case 'jsx':
+      return 'icon-js';
+    case 'ts':
+    case 'tsx':
+      return 'icon-ts';
+    case 'json':
+      return 'icon-json';
+    case 'sh':
+    case 'bash':
+    case 'zsh':
+      return 'icon-sh';
+    case 'html':
+    case 'htm':
+      return 'icon-html';
+    case 'css':
+    case 'scss':
+    case 'less':
+      return 'icon-css';
+    case 'sql':
+      return 'icon-sql';
+    default:
+      return 'icon-file';
+  }
+};
+
+haste.prototype.updateList = function (dir) {
   var _this = this;
-  _this.getList(function (lst) {
+  if (typeof dir === 'undefined') {
+    dir = _this.currentDir || '';
+  }
+  _this.currentDir = dir;
+
+  _this.getList(dir, function (lst) {
     if (lst) {
       var lis = "";
+
+      // If in a sub-folder, display ".." at the top to navigate to parent directory
+      if (dir !== '') {
+        var parentDir = '';
+        var lastSlash = dir.lastIndexOf('/');
+        if (lastSlash !== -1) {
+          parentDir = dir.substring(0, lastSlash);
+        }
+        lis += '<li class="item-dir item-parent"><a href="#" data-dir="' + _this.doc.htmlEscape(parentDir) + '"><span class="file-icon icon-parent"></span> ..</a></li>';
+      }
+
       var cnt = 0;
-      lst.forEach(function (file) {
-        if (cnt < 150)
-          lis+= '<li><a href="'+file+'">'+file+'</a></li>';
-        cnt++;
+      var currentKey = _this.getCurrentKey();
+
+      lst.forEach(function (item) {
+        if (cnt < 150) {
+          var name = typeof item === 'string' ? item : item.name;
+          var type = (typeof item === 'object' && item.type) ? item.type : 'file';
+
+          if (type === 'dir') {
+            var targetDir = dir ? dir + '/' + name : name;
+            lis += '<li class="item-dir"><a href="#" data-dir="' + _this.doc.htmlEscape(targetDir) + '"><span class="file-icon icon-folder"></span> ' + _this.doc.htmlEscape(name) + '</a></li>';
+          } else {
+            var fullKey = dir ? dir + '/' + name : name;
+            var isActive = (currentKey === fullKey) ? ' active' : '';
+            var iconClass = _this.getFileIconClass(name);
+            lis += '<li class="item-file' + isActive + '"><a href="/' + encodeURI(fullKey) + '" data-key="' + _this.doc.htmlEscape(fullKey) + '"><span class="file-icon ' + iconClass + '"></span> ' + _this.doc.htmlEscape(name) + '</a></li>';
+          }
+          cnt++;
+        }
       });
+
       $('#list').html(lis);
+
+      // Folder navigation: clicking a folder or ".." reloads list for that folder without altering the editor
+      $('#list .item-dir a').off('click').on('click', function (e) {
+        e.preventDefault();
+        var targetDir = $(this).attr('data-dir');
+        _this.updateList(targetDir);
+      });
+
+      // File navigation: clicking a file loads it into the editor
+      $('#list .item-file a').off('click').on('click', function (e) {
+        e.preventDefault();
+        var targetKey = $(this).attr('data-key');
+        if (targetKey !== _this.getCurrentKey()) {
+          window.history.pushState(null, _this.appName, '/' + encodeURI(targetKey));
+          _this.loadDocument(targetKey);
+        }
+      });
+
       _this.updateKeySize();
     }
   });
@@ -497,7 +650,7 @@ haste.prototype.autosave = function() {
           }
         } else {
           if (data.statusCode == 201)
-            _this.updateList();
+            _this.updateList(_this.currentDir);
         }
       });
       _this.doc.changed = false;
