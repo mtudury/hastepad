@@ -1,3 +1,4 @@
+<!DOCTYPE html>
 <html>
 
 	<head>
@@ -5,7 +6,7 @@
 		<title>hastepad</title>
 		<meta charset="utf-8" />
 		<link rel="stylesheet" type="text/css" href="application.css"/>
-		<link rel="stylesheet" type="text/css" href="monaco/vs/editor/editor.main.css"></script>
+		<link rel="stylesheet" type="text/css" href="monaco/vs/editor/editor.main.css"/>
 
 
 		<script type="text/javascript" src="jquery.min.js"></script>
@@ -26,7 +27,11 @@
 			var handlePop = function(evt) {
 				var path = evt.target.location.pathname;
 				if (path === '/') { app.newDocument(true); }
-				else { app.loadDocument(path.substring(1, path.length)); }
+				else {
+					var k = path.substring(1, path.length);
+					try { k = decodeURIComponent(k); } catch(e) {}
+					app.loadDocument(k);
+				}
 			};
 			// Set up the pop state to handle loads, skipping the first load
 			// to make chrome behave like others:

@@ -110,49 +110,69 @@ if (config.rateLimits) {
   app.use(connect_rate_limit(config.rateLimits));
 }
 
-// first look at API calls
-app.use(route(function(router) {
-  // get raw documents - support getting with extension
+// API calls for /documents (supporting arbitrary folder depth)
+app.use('/documents', function(request, response, next) {
+  var urlParts = request.url.split('?');
+  var pathPart = urlParts[0];
+  if (pathPart.charAt(0) === '/') {
+    pathPart = pathPart.substring(1);
+  }
+  try {
+    pathPart = decodeURIComponent(pathPart);
+  } catch (e) {
+    // ignore malformed URI
+  }
 
-  router.get('/raw/:id', function(request, response) {
-    return documentHandler.handleRawGet(request, response, config);
-  });
+  // Listing or posting without a specified key
+  if (!pathPart) {
+    if (request.method === 'GET') {
+      return documentHandler.handleList(request, response, config);
+    }
+    if (request.method === 'POST') {
+      request.params = { id: null };
+      return documentHandler.handlePost(request, response);
+    }
+    return next();
+  }
 
-  router.head('/raw/:id', function(request, response) {
-    return documentHandler.handleRawGet(request, response, config);
-  });
-
-  // add documents
-
-  router.post('/documents', function(request, response) {
-    return documentHandler.handlePost(request, response);
-  });
-
-  // update documents
-
-  router.post('/documents/:id', function(request, response) {
-    return documentHandler.handlePost(request, response);
-  });
-
-  // get documents
-  router.get('/documents/:id', function(request, response) {
+  // Document operations with key
+  request.params = { id: pathPart };
+  if (request.method === 'GET' || request.method === 'HEAD') {
     return documentHandler.handleGet(request, response, config);
-  });
-
-  // get documents
-  router.delete('/documents/:id', function(request, response) {
+  }
+  if (request.method === 'POST') {
+    return documentHandler.handlePost(request, response);
+  }
+  if (request.method === 'DELETE') {
     return documentHandler.handleDelete(request, response, config);
-  });
+  }
 
-  router.head('/documents/:id', function(request, response) {
-    return documentHandler.handleGet(request, response, config);
-  });
+  next();
+});
 
-  // list documents
-  router.get('/documents', function(request, response) {
-    return documentHandler.handleList(request, response, config);
-  });
+// API calls for /raw (supporting arbitrary folder depth)
+app.use('/raw', function(request, response, next) {
+  var urlParts = request.url.split('?');
+  var pathPart = urlParts[0];
+  if (pathPart.charAt(0) === '/') {
+    pathPart = pathPart.substring(1);
+  }
+  try {
+    pathPart = decodeURIComponent(pathPart);
+  } catch (e) {
+    // ignore malformed URI
+  }
 
+  if (pathPart && (request.method === 'GET' || request.method === 'HEAD')) {
+    request.params = { id: pathPart };
+    return documentHandler.handleRawGet(request, response, config);
+  }
+
+  next();
+});
+
+// Static and parameter-less API routes
+app.use(route(function(router) {
   // get key
   router.get('/key', function(request, response) {
     return documentHandler.handleGetKey(request, response, config);
@@ -161,7 +181,7 @@ app.use(route(function(router) {
   router.get('/env', function(request, response) {
     response.writeHead(200, { 'content-type': 'text/javascript' });
     response.end("var config = " + clientconf +";");
-  })
+  });
 }));
 
 // Otherwise, try to match static files
@@ -172,14 +192,13 @@ app.use(connect_st({
   index: false
 }));
 
-// Then we can loop back - and everything else should be a token,
-// so route it back to /
-app.use(route(function(router) {
-  router.get('/:id', function(request, response, next) {
+// Fallback: any other GET/HEAD request routes back to / for client-side SPA routing
+app.use(function(request, response, next) {
+  if (request.method === 'GET' || request.method === 'HEAD') {
     request.sturl = '/';
-    next();
-  });
-}));
+  }
+  next();
+});
 
 // And match index
 app.use(connect_st({

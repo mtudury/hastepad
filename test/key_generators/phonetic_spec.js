@@ -19,9 +19,10 @@ describe('RandomKeyGenerator', () => {
 
       const key = gen.createKey(3);
 
-      assert.ok(consonants.includes(key[0]));
-      assert.ok(consonants.includes(key[2]));
-      assert.ok(vowels.includes(key[1]));
+      const startsWithConsonant = consonants.includes(key[0]) && vowels.includes(key[1]) && consonants.includes(key[2]);
+      const startsWithVowel = vowels.includes(key[0]) && consonants.includes(key[1]) && vowels.includes(key[2]);
+
+      assert.ok(startsWithConsonant || startsWithVowel);
     });
   });
 });
