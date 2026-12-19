@@ -15,14 +15,14 @@ describe('frontend Quirks Mode and Monaco model lifecycle', function() {
     assert.ok(!html.includes('editor.main.css"></script>'), 'editor.main.css should not have </script>');
   });
 
-  it('static/index.html must use absolute asset paths and base href to support deep routes (e.g. /test/test.md)', function() {
+  it('static/index.html must declare base href and relative asset paths to support deep and subpath routes', function() {
     var html = fs.readFileSync(path.join(__dirname, '../static/index.html'), 'utf8');
-    assert.ok(html.includes('<base href="/" />'), 'index.html must declare <base href="/" />');
-    assert.ok(html.includes('src="/jquery.min.js"'), 'jquery must have absolute path /jquery.min.js');
-    assert.ok(html.includes('src="/application.js"'), 'application.js must have absolute path /application.js');
-    assert.ok(html.includes('href="/application.css"'), 'application.css must have absolute path /application.css');
-    assert.ok(html.includes('src="/env"'), 'env must have absolute path /env');
-    assert.ok(html.includes("paths: { vs: '/monaco/vs' }"), 'Monaco paths must be absolute /monaco/vs');
+    assert.ok(html.includes('<base href="/" />'), 'index.html must declare default <base href="/" />');
+    assert.ok(html.includes('src="jquery.min.js"'), 'jquery must have path relative to base href');
+    assert.ok(html.includes('src="application.js"'), 'application.js must have path relative to base href');
+    assert.ok(html.includes('href="application.css"'), 'application.css must have path relative to base href');
+    assert.ok(html.includes('src="env"'), 'env must have path relative to base href');
+    assert.ok(html.includes("paths: { vs: 'monaco/vs' }"), 'Monaco paths must be relative to base href');
   });
 
   describe('showEditor model reuse and disposal lifecycle', function() {

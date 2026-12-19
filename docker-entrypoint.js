@@ -34,6 +34,9 @@ const {
   STORAGE_ALLOWDELETE,
   SHOW_FILE_ICONS,
   FILE_ICONS,
+  BASE_HREF,
+  BASE_PATH,
+  BASE_URL,
 } = process.env;
 
 const config = require("./base.config.json");
@@ -82,6 +85,14 @@ if (STORAGE_ALLOWDELETE) config.storage.allowDelete = STORAGE_ALLOWDELETE == "tr
 
 if (SHOW_FILE_ICONS !== undefined) config.showFileIcons = SHOW_FILE_ICONS == "true";
 else if (FILE_ICONS !== undefined) config.showFileIcons = FILE_ICONS == "true";
+
+const baseHrefEnv = BASE_HREF || BASE_PATH || BASE_URL;
+if (baseHrefEnv) {
+  let normalizedBase = baseHrefEnv;
+  if (!normalizedBase.startsWith('/')) normalizedBase = '/' + normalizedBase;
+  if (!normalizedBase.endsWith('/')) normalizedBase = normalizedBase + '/';
+  config.baseHref = normalizedBase;
+}
 
 if (DOCUMENTS) { 
   config.documents = DOCUMENTS.split(",").reduce((acc, item) => {

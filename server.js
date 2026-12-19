@@ -23,6 +23,14 @@ if (process.env.SHOW_FILE_ICONS !== undefined) {
   config.showFileIcons = true;
 }
 
+config.baseHref = process.env.BASE_HREF || process.env.BASE_PATH || process.env.BASE_URL || config.baseHref || '/';
+if (!config.baseHref.startsWith('/')) {
+  config.baseHref = '/' + config.baseHref;
+}
+if (!config.baseHref.endsWith('/')) {
+  config.baseHref = config.baseHref + '/';
+}
+
 // Set up the logger
 if (config.logging) {
   try {
@@ -110,10 +118,24 @@ var documentHandler = new DocumentHandler({
 var clientconf = JSON.stringify({
   allowList: config.storage.allowList,
   allowDelete: config.storage.allowDelete,
-  showFileIcons: config.showFileIcons !== undefined ? config.showFileIcons : true
+  showFileIcons: config.showFileIcons !== undefined ? config.showFileIcons : true,
+  baseHref: config.baseHref
 });
 
 var app = connect();
+
+// If baseHref is a subpath (e.g. /hastepad/), strip the prefix from incoming request URLs
+if (config.baseHref && config.baseHref !== '/') {
+  var prefix = config.baseHref.substring(0, config.baseHref.length - 1);
+  app.use(function(request, response, next) {
+    if (request.url === prefix) {
+      request.url = '/';
+    } else if (request.url.indexOf(prefix + '/') === 0) {
+      request.url = request.url.substring(prefix.length);
+    }
+    next();
+  });
+}
 
 // Rate limit all requests
 if (config.rateLimits) {
@@ -203,20 +225,24 @@ app.use(connect_st({
   index: false
 }));
 
-// Fallback: any other GET/HEAD request routes back to / for client-side SPA routing
+// Prepare index.html with configured baseHref
+var indexHtmlTemplate = fs.readFileSync(__dirname + '/static/index.html', 'utf8');
+var indexHtml = indexHtmlTemplate.replace(/<base\s+href="[^"]*"\s*\/?>/i, '<base href="' + config.baseHref + '" />');
+
+// Fallback: any other GET/HEAD request routes back to index.html for client-side SPA routing
 app.use(function(request, response, next) {
   if (request.method === 'GET' || request.method === 'HEAD') {
-    request.sturl = '/';
+    response.writeHead(200, {
+      'content-type': 'text/html; charset=utf-8',
+      'content-length': Buffer.byteLength(indexHtml)
+    });
+    if (request.method === 'HEAD') {
+      return response.end();
+    }
+    return response.end(indexHtml);
   }
   next();
 });
-
-// And match index
-app.use(connect_st({
-  path: __dirname + '/static',
-  content: { maxAge: config.staticMaxAge },
-  index: 'index.html'
-}));
 
 http.createServer(app).listen(config.port, config.host);
 

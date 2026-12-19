@@ -15,10 +15,16 @@ haste_document.prototype.htmlEscape = function(s) {
     .replace(/"/g, '&quot;');
 };
 
+haste_document.prototype.getBasePath = function() {
+  var base = (typeof config !== 'undefined' && config.baseHref) ? config.baseHref : '/';
+  if (!base.endsWith('/')) base += '/';
+  return base;
+};
+
 // Get this document from the server and lock it here
 haste_document.prototype.load = function(key, callback, lang) {
   var _this = this;
-  $.ajax('/documents/' + key, {
+  $.ajax(_this.getBasePath() + 'documents/' + key, {
     type: 'get',
     dataType: 'json',
     success: function(res) {
@@ -45,7 +51,7 @@ haste_document.prototype.save = function(key, data, callback) {
   var _this = this;
   $('.logo').addClass('logo_save');
   window.setTimeout(function() { $('.logo').removeClass('logo_save'); }, 300);
-  $.ajax('/documents/' + key, {
+  $.ajax(_this.getBasePath() + 'documents/' + key, {
     type: 'post',
     data: data,
     dataType: 'json',
@@ -77,7 +83,7 @@ haste_document.prototype.deleteDocument = function(key, callback) {
     return false;
   }
   var _this = this;
-  $.ajax('/documents/' + key, {
+  $.ajax(_this.getBasePath() + 'documents/' + key, {
     type: 'delete',
     success: function(res) {
       callback(null, res);
@@ -95,7 +101,7 @@ haste_document.prototype.deleteDocument = function(key, callback) {
 
 // get a valid key from server
 haste_document.prototype.getkey = function(callback, folder) {
-  var url = '/key';
+  var url = this.getBasePath() + 'key';
   if (folder) {
     url += '?folder=' + encodeURIComponent(folder);
   }
@@ -254,12 +260,24 @@ haste.prototype.configureKey = function(enable) {
   });
 };
 
+haste.prototype.getBasePath = function() {
+  var base = (typeof config !== 'undefined' && config.baseHref) ? config.baseHref : '/';
+  if (!base.endsWith('/')) base += '/';
+  return base;
+};
+
 haste.prototype.getCurrentKey = function () {
   var key = window.location.pathname;
-  if (key === "/" || !key) {
+  var base = (this.getBasePath ? this.getBasePath() : ((typeof config !== 'undefined' && config.baseHref) ? config.baseHref : '/'));
+  if (!base.endsWith('/')) base += '/';
+  if (key.indexOf(base) === 0) {
+    key = key.substring(base.length);
+  } else if (key.charAt(0) === '/') {
+    key = key.substring(1);
+  }
+  if (!key || key === '/') {
     key = null;
   } else {
-    key = key.substr(1);
     try {
       key = decodeURIComponent(key);
     } catch (e) {}
@@ -279,7 +297,7 @@ haste.prototype.getList = function(dir, callback) {
     dir = '';
   }
   dir = dir || '';
-  var url = '/documents';
+  var url = _this.getBasePath() + 'documents';
   if (dir) {
     url += '?dir=' + encodeURIComponent(dir);
   }
@@ -309,7 +327,7 @@ haste.prototype.newDocument = function(forcenewkey, callback) {
 
   var key = this.getCurrentKey();
   var newdoc = function(k) {
-    window.history.pushState(null, _this.appName, '/' + k);
+    window.history.pushState(null, _this.appName, _this.getBasePath() + k);
     _this.doc = new haste_document();
     _this.setTitle();
     _this.lightKey();
@@ -444,7 +462,7 @@ haste.prototype.configureButtons = function() {
       },
       shortcutDescription: 'control + shift + r',
       action: function() {
-        window.location.href = '/raw/' + _this.doc.key;
+        window.location.href = _this.getBasePath() + 'raw/' + _this.doc.key;
       }
     },
     {
@@ -649,6 +667,7 @@ haste.prototype.updateList = function (dir) {
       var cnt = 0;
       var currentKey = _this.getCurrentKey();
       var showFileIcons = _this.shouldShowFileIcons();
+      var basePath = _this.getBasePath ? _this.getBasePath() : '/';
 
       lst.forEach(function (item) {
         if (cnt < 150) {
@@ -663,7 +682,7 @@ haste.prototype.updateList = function (dir) {
             var isActive = (currentKey === fullKey) ? ' active' : '';
             var iconClass = _this.getFileIconClass(name);
             var iconHtml = showFileIcons ? '<span class="file-icon ' + iconClass + '"></span> ' : '';
-            lis += '<li class="item-file' + isActive + '"><a href="/' + encodeURI(fullKey) + '" data-key="' + _this.doc.htmlEscape(fullKey) + '">' + iconHtml + _this.doc.htmlEscape(name) + '</a></li>';
+            lis += '<li class="item-file' + isActive + '"><a href="' + basePath + encodeURI(fullKey) + '" data-key="' + _this.doc.htmlEscape(fullKey) + '">' + iconHtml + _this.doc.htmlEscape(name) + '</a></li>';
           }
           cnt++;
         }
@@ -683,7 +702,7 @@ haste.prototype.updateList = function (dir) {
         e.preventDefault();
         var targetKey = $(this).attr('data-key');
         if (targetKey !== _this.getCurrentKey()) {
-          window.history.pushState(null, _this.appName, '/' + encodeURI(targetKey));
+          window.history.pushState(null, _this.appName, basePath + encodeURI(targetKey));
           _this.loadDocument(targetKey);
         }
       });
