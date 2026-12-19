@@ -33,6 +33,8 @@
     }
   },
 
+  "showFileIcons": true,
+
   "storage": {
     "type": "file",
     "allowList": true,

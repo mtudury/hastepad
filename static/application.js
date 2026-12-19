@@ -130,6 +130,11 @@ var haste = function(appName, options) {
     $('#box2 .twitter').hide();
   }
   _this = this;
+  $('#toggle-file-icons').click(function (e) {
+    e.preventDefault();
+    _this.toggleFileIcons();
+  });
+  this.updateFileIconsButton();
   $('.logo').click(function (e) {
     e.preventDefault();
     if (_this.showKeys) {
@@ -555,6 +560,71 @@ haste.prototype.getFileIconClass = function(filename) {
   }
 };
 
+haste.prototype.shouldShowFileIcons = function() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      var stored = window.localStorage.getItem('hastepad_show_file_icons');
+      if (stored === null) {
+        stored = window.localStorage.getItem('showFileIcons');
+      }
+      if (stored !== null) {
+        return stored === 'true';
+      }
+    }
+  } catch (e) {
+    // ignore storage access errors
+  }
+
+  if (this.options && typeof this.options.showFileIcons !== 'undefined') {
+    return !!this.options.showFileIcons;
+  }
+
+  if (typeof config !== 'undefined' && typeof config.showFileIcons !== 'undefined') {
+    return !!config.showFileIcons;
+  }
+
+  return true;
+};
+
+haste.prototype.setShowFileIcons = function(show) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      if (show === null || typeof show === 'undefined') {
+        window.localStorage.removeItem('hastepad_show_file_icons');
+        window.localStorage.removeItem('showFileIcons');
+      } else {
+        window.localStorage.setItem('hastepad_show_file_icons', show ? 'true' : 'false');
+      }
+    }
+  } catch (e) {
+    // ignore storage errors
+  }
+
+  this.updateFileIconsButton();
+  this.updateList();
+};
+
+haste.prototype.toggleFileIcons = function() {
+  var nextState = !this.shouldShowFileIcons();
+  this.setShowFileIcons(nextState);
+  this.showMessage(nextState ? 'File icons enabled' : 'File icons disabled');
+  return nextState;
+};
+
+haste.prototype.updateFileIconsButton = function() {
+  var $btn = $('#toggle-file-icons');
+  if ($btn.length) {
+    var enabled = this.shouldShowFileIcons();
+    if (enabled) {
+      $btn.addClass('active').removeClass('disabled');
+      $btn.attr('title', 'File icons: on (click to disable)');
+    } else {
+      $btn.addClass('disabled').removeClass('active');
+      $btn.attr('title', 'File icons: off (click to enable)');
+    }
+  }
+};
+
 haste.prototype.updateList = function (dir) {
   var _this = this;
   if (typeof dir === 'undefined') {
@@ -578,6 +648,7 @@ haste.prototype.updateList = function (dir) {
 
       var cnt = 0;
       var currentKey = _this.getCurrentKey();
+      var showFileIcons = _this.shouldShowFileIcons();
 
       lst.forEach(function (item) {
         if (cnt < 150) {
@@ -591,7 +662,8 @@ haste.prototype.updateList = function (dir) {
             var fullKey = dir ? dir + '/' + name : name;
             var isActive = (currentKey === fullKey) ? ' active' : '';
             var iconClass = _this.getFileIconClass(name);
-            lis += '<li class="item-file' + isActive + '"><a href="/' + encodeURI(fullKey) + '" data-key="' + _this.doc.htmlEscape(fullKey) + '"><span class="file-icon ' + iconClass + '"></span> ' + _this.doc.htmlEscape(name) + '</a></li>';
+            var iconHtml = showFileIcons ? '<span class="file-icon ' + iconClass + '"></span> ' : '';
+            lis += '<li class="item-file' + isActive + '"><a href="/' + encodeURI(fullKey) + '" data-key="' + _this.doc.htmlEscape(fullKey) + '">' + iconHtml + _this.doc.htmlEscape(name) + '</a></li>';
           }
           cnt++;
         }

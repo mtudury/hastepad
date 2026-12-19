@@ -32,6 +32,8 @@ const {
   DOCUMENTS,
   STORAGE_ALLOWLIST,
   STORAGE_ALLOWDELETE,
+  SHOW_FILE_ICONS,
+  FILE_ICONS,
 } = process.env;
 
 const config = require("./base.config.json");
@@ -77,6 +79,9 @@ if (STORAGE_PASSWORD) config.storage.password = STORAGE_PASSWORD;
 if (STORAGE_FILEPATH) config.storage.path = STORAGE_FILEPATH;
 if (STORAGE_ALLOWLIST) config.storage.allowList = STORAGE_ALLOWLIST == "true";
 if (STORAGE_ALLOWDELETE) config.storage.allowDelete = STORAGE_ALLOWDELETE == "true";
+
+if (SHOW_FILE_ICONS !== undefined) config.showFileIcons = SHOW_FILE_ICONS == "true";
+else if (FILE_ICONS !== undefined) config.showFileIcons = FILE_ICONS == "true";
 
 if (DOCUMENTS) { 
   config.documents = DOCUMENTS.split(",").reduce((acc, item) => {

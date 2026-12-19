@@ -15,6 +15,13 @@ const configPath = process.argv.length <= 2 ? 'config.json' : process.argv[2];
 const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
 config.port = process.env.PORT || config.port || 7777;
 config.host = process.env.HOST || config.host || 'localhost';
+if (process.env.SHOW_FILE_ICONS !== undefined) {
+  config.showFileIcons = process.env.SHOW_FILE_ICONS === 'true';
+} else if (process.env.FILE_ICONS !== undefined) {
+  config.showFileIcons = process.env.FILE_ICONS === 'true';
+} else if (config.showFileIcons === undefined) {
+  config.showFileIcons = true;
+}
 
 // Set up the logger
 if (config.logging) {
@@ -100,7 +107,11 @@ var documentHandler = new DocumentHandler({
   keyDefaultExtension: config.keyDefaultExtension
 });
 
-var clientconf = JSON.stringify({ allowList: config.storage.allowList, allowDelete: config.storage.allowDelete });
+var clientconf = JSON.stringify({
+  allowList: config.storage.allowList,
+  allowDelete: config.storage.allowDelete,
+  showFileIcons: config.showFileIcons !== undefined ? config.showFileIcons : true
+});
 
 var app = connect();
 
